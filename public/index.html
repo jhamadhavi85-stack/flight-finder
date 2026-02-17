@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlightFlex — Find the Cheapest Window</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Instrument Serif"', 'Georgia', 'serif'],
+            body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            midnight: '#0B1121',
+            ink: '#141C2E',
+            slate: '#1E293B',
+            storm: '#334155',
+            mist: '#94A3B8',
+            cloud: '#CBD5E1',
+            snow: '#F1F5F9',
+            accent: '#F59E0B',
+            accentHover: '#D97706',
+            success: '#10B981',
+            danger: '#EF4444',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #141C2E; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    /* Glow input focus */
+    .input-glow:focus {
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3);
+    }
+
+    /* Shimmer loading animation */
+    @keyframes shimmer {
+      0% { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    .shimmer {
+      background: linear-gradient(90deg, #1E293B 25%, #334155 50%, #1E293B 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.8s infinite ease-in-out;
+    }
+
+    /* Fade in */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up {
+      animation: fadeUp 0.5s ease-out forwards;
+    }
+    .fade-up-delay-1 { animation-delay: 0.1s; opacity: 0; }
+    .fade-up-delay-2 { animation-delay: 0.2s; opacity: 0; }
+    .fade-up-delay-3 { animation-delay: 0.3s; opacity: 0; }
+
+    /* Plane path animation */
+    @keyframes flyAcross {
+      0% { transform: translateX(-20px); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateX(20px); opacity: 0; }
+    }
+    .plane-animate {
+      animation: flyAcross 2s ease-in-out infinite;
+    }
+
+    /* Subtle noise overlay */
+    .noise::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      opacity: 0.015;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="bg-midnight text-cloud min-h-screen noise">
+
+  <!-- Header -->
+  <header class="border-b border-slate/50 backdrop-blur-sm sticky top-0 z-40 bg-midnight/80">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-accent/10 rounded-lg flex items-center justify-center">
+          <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+          </svg>
+        </div>
+        <h1 class="font-display text-2xl text-snow tracking-tight">FlightFlex</h1>
+      </div>
+      <p class="text-mist text-sm hidden sm:block">Flexible dates. Best prices.</p>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 py-10">
+
+    <!-- Hero -->
+    <section class="mb-12 text-center fade-up">
+      <h2 class="font-display text-4xl md:text-5xl text-snow mb-3 leading-tight">
+        Find the <span class="text-accent italic">cheapest window</span> to fly
+      </h2>
+      <p class="text-mist text-lg max-w-xl mx-auto">
+        Pick your route, set a flexible date range, and we'll find the best departure date for your budget.
+      </p>
+    </section>
+
+    <!-- Search Form -->
+    <section class="bg-ink border border-slate/60 rounded-2xl p-6 md:p-8 mb-10 fade-up fade-up-delay-1">
+      <form id="searchForm" class="space-y-6">
+
+        <!-- Row 1: Airports -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="origin" class="block text-sm font-medium text-mist mb-1.5">Origin Airport</label>
+            <input type="text" id="origin" placeholder="e.g. SFO, LAX, JFK"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow placeholder-storm focus:outline-none focus:border-accent transition-all text-sm uppercase tracking-wider"
+              maxlength="3" required>
+          </div>
+          <div>
+            <label for="destination" class="block text-sm font-medium text-mist mb-1.5">Destination Airport</label>
+            <input type="text" id="destination" placeholder="e.g. NRT, CDG, LHR"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow placeholder-storm focus:outline-none focus:border-accent transition-all text-sm uppercase tracking-wider"
+              maxlength="3" required>
+          </div>
+        </div>
+
+        <!-- Row 2: Date Window -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="windowStart" class="block text-sm font-medium text-mist mb-1.5">Window Start</label>
+            <input type="date" id="windowStart"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow focus:outline-none focus:border-accent transition-all text-sm"
+              required>
+          </div>
+          <div>
+            <label for="windowEnd" class="block text-sm font-medium text-mist mb-1.5">Window End</label>
+            <input type="date" id="windowEnd"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow focus:outline-none focus:border-accent transition-all text-sm"
+              required>
+          </div>
+        </div>
+
+        <!-- Row 3: Duration & Stops -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="tripDuration" class="block text-sm font-medium text-mist mb-1.5">Trip Duration (days)</label>
+            <input type="number" id="tripDuration" placeholder="e.g. 7" min="1" max="90"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow placeholder-storm focus:outline-none focus:border-accent transition-all text-sm"
+              required>
+          </div>
+          <div>
+            <label for="numStops" class="block text-sm font-medium text-mist mb-1.5">Max Stops</label>
+            <select id="numStops"
+              class="input-glow w-full bg-slate/50 border border-storm rounded-xl px-4 py-3 text-snow focus:outline-none focus:border-accent transition-all text-sm appearance-none cursor-pointer">
+              <option value="0">Non-stop only</option>
+              <option value="1" selected>1 stop max</option>
+              <option value="2">2 stops max</option>
+              <option value="3">3 stops max</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="searchBtn"
+          class="w-full bg-accent hover:bg-accentHover text-midnight font-bold py-3.5 rounded-xl transition-all duration-200 text-sm tracking-wide flex items-center justify-center gap-2 hover:shadow-lg hover:shadow-accent/20 active:scale-[0.99]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+          Search Cheapest Flights
+        </button>
+      </form>
+    </section>
+
+    <!-- Loading State (hidden by default) -->
+    <section id="loadingState" class="hidden mb-10">
+      <div class="bg-ink border border-slate/60 rounded-2xl p-8 text-center">
+        <div class="inline-flex items-center gap-3 text-mist">
+          <svg class="w-5 h-5 text-accent plane-animate" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M21 16v-2l-8-5V3.5A1.5 1.5 0 0 0 11.5 2 1.5 1.5 0 0 0 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+          </svg>
+          <span class="text-sm">Searching across all dates in your window…</span>
+        </div>
+        <div class="mt-6 space-y-3 max-w-md mx-auto">
+          <div class="h-4 rounded shimmer"></div>
+          <div class="h-4 rounded shimmer w-3/4 mx-auto"></div>
+          <div class="h-4 rounded shimmer w-1/2 mx-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error State (hidden by default) -->
+    <section id="errorState" class="hidden mb-10">
+      <div class="bg-ink border border-danger/30 rounded-2xl p-6 text-center">
+        <p class="text-danger text-sm" id="errorMessage">Something went wrong.</p>
+      </div>
+    </section>
+
+    <!-- Results (hidden by default) -->
+    <section id="resultsSection" class="hidden space-y-6 fade-up">
+
+      <!-- Summary Banner -->
+      <div id="resultsSummary" class="bg-ink border border-accent/20 rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center gap-4">
+        <div class="flex-1">
+          <p class="text-mist text-xs uppercase tracking-widest mb-1">Best Round-Trip Price</p>
+          <p class="text-3xl font-display text-accent" id="bestPrice">—</p>
+        </div>
+        <div class="flex-1">
+          <p class="text-mist text-xs uppercase tracking-widest mb-1">Optimal Dates</p>
+          <p class="text-snow text-lg" id="bestDates">—</p>
+        </div>
+        <div class="flex-1">
+          <p class="text-mist text-xs uppercase tracking-widest mb-1">Candidates Checked</p>
+          <p class="text-snow text-lg" id="candidatesChecked">—</p>
+        </div>
+      </div>
+
+      <!-- Outbound Flight Card -->
+      <div class="bg-ink border border-slate/60 rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate/40 flex items-center gap-2">
+          <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+          <span class="text-sm font-medium text-snow">Outbound Flight</span>
+        </div>
+        <div id="outboundCard" class="p-6">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Return Flight Card -->
+      <div class="bg-ink border border-slate/60 rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate/40 flex items-center gap-2">
+          <svg class="w-4 h-4 text-accent rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+          <span class="text-sm font-medium text-snow">Return Flight</span>
+        </div>
+        <div id="returnCard" class="p-6">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- All Candidates Table -->
+      <div class="bg-ink border border-slate/60 rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate/40">
+          <span class="text-sm font-medium text-snow">All Date Combinations</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate/30 text-mist text-xs uppercase tracking-wider">
+                <th class="text-left px-6 py-3">Depart</th>
+                <th class="text-left px-6 py-3">Return</th>
+                <th class="text-left px-6 py-3">Outbound</th>
+                <th class="text-left px-6 py-3">Return</th>
+                <th class="text-right px-6 py-3">Total Price</th>
+              </tr>
+            </thead>
+            <tbody id="candidatesTable">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate/30 mt-16">
+    <div class="max-w-6xl mx-auto px-6 py-6 text-center text-storm text-xs">
+      FlightFlex &mdash; Mock data for demonstration. Prices are illustrative.
+    </div>
+  </footer>
+
+  <script>
+    // Set default dates
+    const today = new Date();
+    const in7 = new Date(today); in7.setDate(today.getDate() + 7);
+    const in60 = new Date(today); in60.setDate(today.getDate() + 60);
+    document.getElementById('windowStart').value = in7.toISOString().split('T')[0];
+    document.getElementById('windowEnd').value = in60.toISOString().split('T')[0];
+
+    const searchForm = document.getElementById('searchForm');
+    const searchBtn = document.getElementById('searchBtn');
+    const loadingState = document.getElementById('loadingState');
+    const errorState = document.getElementById('errorState');
+    const resultsSection = document.getElementById('resultsSection');
+
+    searchForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Gather inputs
+      const params = {
+        origin: document.getElementById('origin').value.trim().toUpperCase(),
+        destination: document.getElementById('destination').value.trim().toUpperCase(),
+        windowStart: document.getElementById('windowStart').value,
+        windowEnd: document.getElementById('windowEnd').value,
+        tripDuration: parseInt(document.getElementById('tripDuration').value),
+        numStops: parseInt(document.getElementById('numStops').value),
+      };
+
+      // Basic validation
+      if (params.origin.length !== 3 || params.destination.length !== 3) {
+        showError('Please enter valid 3-letter airport codes.');
+        return;
+      }
+      if (!params.windowStart || !params.windowEnd || !params.tripDuration) {
+        showError('Please fill in all fields.');
+        return;
+      }
+
+      // Show loading
+      loadingState.classList.remove('hidden');
+      errorState.classList.add('hidden');
+      resultsSection.classList.add('hidden');
+      searchBtn.disabled = true;
+      searchBtn.textContent = 'Searching…';
+
+      try {
+        const query = new URLSearchParams(params).toString();
+        const res = await fetch(`/api/search?${query}`);
+        if (!res.ok) throw new Error((await res.json()).error || 'Search failed');
+        const data = await res.json();
+        renderResults(data);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        loadingState.classList.add('hidden');
+        searchBtn.disabled = false;
+        searchBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+          Search Cheapest Flights`;
+      }
+    });
+
+    function showError(msg) {
+      errorState.classList.remove('hidden');
+      document.getElementById('errorMessage').textContent = msg;
+    }
+
+    function renderResults(data) {
+      resultsSection.classList.remove('hidden');
+
+      // Summary
+      document.getElementById('bestPrice').textContent = `$${data.best.totalPrice}`;
+      document.getElementById('bestDates').textContent = `${formatDate(data.best.departDate)} → ${formatDate(data.best.returnDate)}`;
+      document.getElementById('candidatesChecked').textContent = `${data.candidates.length} combinations`;
+
+      // Outbound card
+      document.getElementById('outboundCard').innerHTML = renderFlightLeg(data.best.outbound);
+
+      // Return card
+      document.getElementById('returnCard').innerHTML = renderFlightLeg(data.best.return);
+
+      // Candidates table
+      const tbody = document.getElementById('candidatesTable');
+      tbody.innerHTML = data.candidates
+        .sort((a, b) => a.totalPrice - b.totalPrice)
+        .map((c, i) => `
+          <tr class="border-b border-slate/20 hover:bg-slate/20 transition-colors ${i === 0 ? 'bg-accent/5' : ''}">
+            <td class="px-6 py-3 text-snow">${formatDate(c.departDate)}</td>
+            <td class="px-6 py-3 text-snow">${formatDate(c.returnDate)}</td>
+            <td class="px-6 py-3 text-mist">${c.outbound.airline} ${c.outbound.flightNo}</td>
+            <td class="px-6 py-3 text-mist">${c.return.airline} ${c.return.flightNo}</td>
+            <td class="px-6 py-3 text-right font-medium ${i === 0 ? 'text-accent' : 'text-snow'}">$${c.totalPrice}</td>
+          </tr>
+        `)
+        .join('');
+
+      // Scroll to results
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderFlightLeg(leg) {
+      const stopsLabel = leg.stops === 0 ? 'Non-stop' : `${leg.stops} stop${leg.stops > 1 ? 's' : ''}`;
+      const stopsColor = leg.stops === 0 ? 'text-success' : 'text-accent';
+      return `
+        <div class="flex flex-col md:flex-row items-start md:items-center gap-6">
+          <div class="flex-1">
+            <p class="text-xs text-mist mb-1">${leg.airline}</p>
+            <p class="text-snow font-medium">${leg.flightNo}</p>
+          </div>
+          <div class="flex items-center gap-4 flex-1">
+            <div class="text-center">
+              <p class="text-xl text-snow font-medium">${leg.departTime}</p>
+              <p class="text-xs text-mist">${leg.origin}</p>
+            </div>
+            <div class="flex-1 flex flex-col items-center">
+              <p class="text-xs ${stopsColor} mb-1">${stopsLabel}</p>
+              <div class="w-full h-px bg-storm relative">
+                <div class="absolute left-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-accent"></div>
+                <div class="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-accent"></div>
+              </div>
+              <p class="text-xs text-storm mt-1">${leg.duration}</p>
+            </div>
+            <div class="text-center">
+              <p class="text-xl text-snow font-medium">${leg.arriveTime}</p>
+              <p class="text-xs text-mist">${leg.destination}</p>
+            </div>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <p class="text-lg text-accent font-display">$${leg.price}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+  </script>
+</body>
+</html>
